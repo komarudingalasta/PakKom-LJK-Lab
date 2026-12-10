@@ -109,10 +109,11 @@ export function calibrationView(controls, output, {load, save, scan, report}) {
   actions.append(
     button('Kalibrasi otomatis ASAS 2026/2027', async () => {
       if (!source) throw new Error('Unggah master kosong terlebih dahulu.');
-      const result = await calibrateASAS(source);
-      canonical = await rectify(source, result.corners, result.template.pg);
-      draft = result.template; corners = result.corners; mode = 'inspect'; sync(); draw();
-      report('200 bulatan terukur. Periksa overlay sebelum menyimpan template provisional.');
+      const input = corners.length === 4 ? await rectify(source, corners, {width:800,height:275}) : source;
+      const result = await calibrateASAS(input);
+      canonical = await rectify(input, result.corners, result.template.pg);
+      draft = result.template; corners = []; mode = 'inspect'; sync(); draw();
+      report('200 bulatan terukur. Periksa overlay sebelum menyimpan template provisional. Jika otomatis gagal, pilih 4 sudut PG lalu ulangi kalibrasi otomatis.');
     }, 'primary'),
     button('Rotasi master', () => {
       if (!source) throw new Error('Buka master terlebih dahulu.');
