@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+test('missing runtime rejects and can retry',async()=>{const {loadOpenCV}=await import('../scanner/opencv-runtime.mjs');globalThis.cv=Promise.reject(new Error('runtime failed'));try{await assert.rejects(loadOpenCV({timeout:100}),/runtime failed/);globalThis.cv={Mat:class{},GaussianBlur(){},Canny(){},findContours(){},warpPerspective(){}};assert.equal(await loadOpenCV(),globalThis.cv);}finally{delete globalThis.cv;}});
