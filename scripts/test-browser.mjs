@@ -17,7 +17,7 @@ const server = createServer(async (req, res) => {
     if (!path.startsWith(scope) || path.includes('..')) throw new Error('Missing path');
     const name = path.slice(scope.length) || 'index.html';
     let bytes = await readFile(new URL('../' + name, import.meta.url));
-    if (firstWorker && name === 'sw.js') bytes = bytes.toString().replace('v1-alpha-1', 'test-previous');
+    if (firstWorker && name === 'sw.js') bytes = bytes.toString().replace('v1-alpha-2', 'test-previous');
     res.writeHead(200, {'Content-Type': types[name.split('.').pop()] || 'application/octet-stream'});
     res.end(bytes);
   } catch {
@@ -134,7 +134,7 @@ try {
   await navigate(origin);
   await waitFor(`(async () => {
     const names = await caches.keys();
-    return navigator.serviceWorker.controller && names.includes('pakkom-lab-shell-v1-alpha-1') &&
+    return navigator.serviceWorker.controller && names.includes('pakkom-lab-shell-v1-alpha-2') &&
       !names.includes('pakkom-lab-shell-test-previous');
   })()`);
   await send('Network.emulateNetworkConditions',
@@ -155,6 +155,32 @@ try {
   await menu(3);
   await click('Validasi & simpan');
   await waitFor('localStorage.getItem("pakkom-lab:template") !== null');
+  await evaluate(`(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800; canvas.height = 275;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#eee'; ctx.fillRect(0, 0, 800, 275);
+    ctx.strokeStyle = ctx.fillStyle = '#222'; ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 798, 273);
+    for (let g = 0; g < 5; g++) for (let r = 0; r < 10; r++) {
+      const x = 62 + g * 159, y = 15 + r * 25 + (r >= 5 ? 8 : 0);
+      ctx.font = '11px sans-serif'; ctx.fillText(String(g * 10 + r + 1) + '.', x - 28, y + 4);
+      for (let c = 0; c < 4; c++) {
+        ctx.beginPath(); ctx.arc(x + c * 20, y, 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = '8px sans-serif'; ctx.fillText('ABCD'[c], x + c * 20 - 3, y + 3);
+      }
+    }
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    const files = new DataTransfer();
+    files.items.add(new File([blob], 'synthetic-asas.png', {type: 'image/png'}));
+    const input = document.querySelector('#controls input[type=file]');
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await waitFor('document.querySelector("#controls").textContent.includes("0/4 sudut PG")');
+  await click('Kalibrasi otomatis ASAS 2026/2027');
+  await waitFor('document.querySelector("#status").textContent.includes("200 bulatan terukur")');
+
   await click('← Beranda');
   await menu(1);
   await evaluate(`(async () => {

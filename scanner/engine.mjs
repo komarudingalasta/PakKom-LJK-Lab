@@ -1,3 +1,4 @@
+import {numberOrientation} from './master-calibration.mjs';
 import {documentCandidates} from './document.mjs';
 import {projectPoint, warpRegion} from './geometry.mjs';
 import {enhanceImage} from './enhancement.mjs';
@@ -20,13 +21,13 @@ export function scanSheet(cv, source, {template = tangerangTemplate, activeQuest
     status, canSave: status === 'ok' && template.calibration === 'calibrated',
     ...details, timings: {...timings, total: performance.now() - started},
   });
-  if (template.calibration !== 'calibrated' && !(testMode && template.calibration === 'synthetic')) {
+  if (template.calibration !== 'calibrated' && !(testMode && ['synthetic', 'provisional'].includes(template.calibration))) {
     return result('template-uncalibrated');
   }
 
   const {page, pg} = template;
-  const pages = time('document', () => documentCandidates(cv, source));
-  const regions = time('pg', () => documentCandidates(cv, source, {region: true}));
+  const pages = time('document', () => template.orientationModel === 'question-columns' ? [] : documentCandidates(cv, source));
+  const regions = time('pg', () => documentCandidates(cv, source, {region: true, maxSide: template.orientationModel === 'question-columns' ? 1440 : 960}));
   // A direct crop may already fill the frame. All 200 rings and the anchors
   // still need validation, including crops with no visible PG outline.
   regions.push({p: [[0, 0], [source.cols - 1, 0],
@@ -42,7 +43,8 @@ export function scanSheet(cv, source, {template = tangerangTemplate, activeQuest
     } finally {
       warped.delete();
     }
-    const orientation = time('orientation', () => orientationEvidence(image, template));
+    const orientation = time('orientation', () => template.orientationModel === 'question-columns'
+      ? numberOrientation(image, template.groups).confidence : orientationEvidence(image, template));
     // Coverage is checked even without anchors to distinguish ambiguity from a missing grid.
     const groups = time('alignment', () => alignTemplate(image, template));
     const coverage = Math.min(...groups.map(group => group.confidence));

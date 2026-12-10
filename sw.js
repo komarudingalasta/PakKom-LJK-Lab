@@ -1,5 +1,5 @@
 const cachePrefix = 'pakkom-lab-shell-';
-const cacheName = cachePrefix + 'v1-alpha-1';
+const cacheName = cachePrefix + 'v1-alpha-2';
 const appFiles = [
   './',
   './index.html',
@@ -25,6 +25,7 @@ const appFiles = [
   './scanner/foundation.mjs',
   './scanner/geometry.mjs',
   './scanner/legacy.mjs',
+  './scanner/master-calibration.mjs',
   './scanner/omr.mjs',
   './scanner/opencv-runtime.mjs',
   './scanner/preview.mjs',

@@ -31,3 +31,18 @@ Checkpoint ini tidak menyimpan data produksi Pro.
 Rollback melalui revert commit Lab yang bermasalah dan deploy ulang artefak
 yang lulus. Saat mengubah aset yang dicache, naikkan nama generasi cache
 Lab dalam `sw.js`. Hindari mereset storage untuk rollback.
+
+## Kalibrasi ASAS Ganjil SMP 2026/2027
+
+| Area | Status | Bukti |
+| --- | --- | --- |
+| Impor fixture foto kamera | BLOCKED | Foto muncul dalam percakapan. Byte berkas belum tersedia di workspace. Fixture sumber dan JSON berkoordinat aktual belum dapat diterbitkan. |
+| Kalibrasi otomatis ASAS | TESTED | Template Lab menemukan batas PG, meluruskan perspektif, menormalisasi pencahayaan, mencari 200 cincin di lima kelompok, memeriksa sela baris 5–6, dan menghasilkan overlay serta JSON provisional dari gambar yang diunggah. Tes menggunakan cetakan sintetis. |
+| Orientasi | TESTED | Empat rotasi pada fixture sintetis lulus dengan bukti nomor di sisi kiri dan susunan bulatan. Teks PILIHAN GANDA dan pola huruf sebagai penanda orientasi tambahan masih perlu dikalibrasi dengan foto asli. |
+| OMR dengan referensi kosong | TESTED | Fixture sintetis mencetak A–D di setiap cincin. Referensi tiap pilihan mempertahankan klasifikasi kosong untuk 1–50 soal aktif. Uji arsiran tunggal, ganda, tipis, perspektif, dan bayangan sintetis lulus. |
+| Perbandingan pada foto asli | BLOCKED | Compare Engine tersedia dari tombol Uji template. Hasil pada master asli menunggu berkas; belum ada angka akurasi aktual. |
+
+Pada foto yang menampilkan seluruh kertas, jalur provisional mencari
+kotak PG di dalam gambar. Template provisional saat ini menyimpan
+koordinat kanonik PG, sehingga belum mendeskripsikan transformasi
+halaman penuh yang bergantung pada koordinat PG di halaman.

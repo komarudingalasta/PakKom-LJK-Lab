@@ -29,6 +29,23 @@ function bubbleEvidence(image, bubble) {
   return {choice: bubble.choice, original: measure(image.original), enhanced: measure(image.enhanced)};
 }
 
+// Each choice gets its own baseline so heavier printed glyphs do not
+// establish the threshold for lighter glyphs in the same question.
+export function captureEmptyReference(image, bubble) {
+  const {original, enhanced} = bubbleEvidence(image, bubble);
+  return {original, enhanced};
+}
+
+function classifyAgainstMaster(measurement, empty) {
+  const raw = measurement.original.darkness - empty.original.darkness;
+  const enhanced = measurement.enhanced.darkness - empty.enhanced.darkness;
+  const fill = measurement.original.fill - empty.original.fill;
+  return {
+    strong: raw >= 27 && (fill >= .13 || raw >= 46) && (enhanced >= 8 || raw >= 40),
+    weak: raw >= 9 && (fill >= .07 || enhanced >= 8 || raw >= 17),
+  };
+}
+
 export function readMarks(image, groups, activeQuestions) {
   if (!Number.isInteger(activeQuestions) || activeQuestions < 1 || activeQuestions > 50) {
     throw new RangeError('Jumlah soal aktif harus 1–50');
@@ -48,9 +65,13 @@ export function readMarks(image, groups, activeQuestions) {
   return groups.flatMap(group => group.rows).slice(0, activeQuestions).map(row => {
     const measurements = row.bubbles.map(bubble => bubbleEvidence(image, bubble));
     const reference = Math.max(0, Math.min(...measurements.map(b => b.original.darkness), 12));
-    const strong = measurements.filter(b => b.original.darkness - reference >= 30 &&
+    const master = row.bubbles.every(bubble =>
+      bubble.empty && ['original', 'enhanced'].every(key =>
+        Number.isFinite(bubble.empty[key]?.darkness) && Number.isFinite(bubble.empty[key]?.fill)));
+    const deltas = master ? measurements.map((m, i) => classifyAgainstMaster(m, row.bubbles[i].empty)) : null;
+    const strong = deltas ? measurements.filter((_, i) => deltas[i].strong) : measurements.filter(b => b.original.darkness - reference >= 30 &&
       b.original.fill >= .52 && (b.enhanced.darkness >= 16 || b.original.darkness >= 55));
-    const weak = measurements.some(b => !strong.includes(b) &&
+    const weak = deltas ? deltas.some(d => !d.strong && d.weak) : measurements.some(b => !strong.includes(b) &&
       (b.original.darkness - reference > 11 || b.enhanced.darkness > 21 ||
         (b.original.fill > .12 && b.original.texture > 16)));
     const status = strong.length > 1 ? 'multiple' : weak ? 'uncertain'

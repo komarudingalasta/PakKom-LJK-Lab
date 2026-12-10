@@ -1,6 +1,6 @@
 import {syntheticTemplate} from '../scanner/template.mjs';
 import {fileCanvas, canvasFor, renderFixture, rotate, download} from './media.mjs';
-import {importTemplate, newDraft, rectify, validateTemplate, verifyMaster} from './template-editor.mjs';
+import {calibrateASAS, importTemplate, newDraft, rectify, validateTemplate, verifyMaster} from './template-editor.mjs';
 import {button, node, number, picker} from './ui.mjs';
 import {loadOpenCV} from '../scanner/opencv-runtime.mjs';
 import {enhanceImage} from '../scanner/enhancement.mjs';
@@ -61,6 +61,11 @@ export function calibrationView(controls, output, {load, save, scan, report}) {
     for (const a of draft.anchors) ctx.fillRect(a.x - 2, a.y - 2, 5, 5);
   }
   function edit() {
+    if (draft.calibration === 'provisional') {
+      delete draft.orientationModel;
+      for (const group of draft.groups) for (const row of group.rows) for (const bubble of row.bubbles)
+        delete bubble.empty;
+    }
     if (draft.calibration !== 'synthetic') draft.calibration = 'draft';
   }
   display.onclick = event => {
@@ -102,6 +107,13 @@ export function calibrationView(controls, output, {load, save, scan, report}) {
     }));
   const actions = node('div', undefined, 'actions');
   actions.append(
+    button('Kalibrasi otomatis ASAS 2026/2027', async () => {
+      if (!source) throw new Error('Unggah master kosong terlebih dahulu.');
+      const result = await calibrateASAS(source);
+      canonical = await rectify(source, result.corners, result.template.pg);
+      draft = result.template; corners = result.corners; mode = 'inspect'; sync(); draw();
+      report('200 bulatan terukur. Periksa overlay sebelum menyimpan template provisional.');
+    }, 'primary'),
     button('Rotasi master', () => {
       if (!source) throw new Error('Buka master terlebih dahulu.');
       source = rotate(source); mode = 'corners'; corners = []; canonical = null; draw();
@@ -134,14 +146,20 @@ export function calibrationView(controls, output, {load, save, scan, report}) {
       if (!canonical) throw new Error('Buka dan luruskan master PG.');
       if (draft.calibration !== 'synthetic') {
         await verifyMaster(canonical, draft);
-        draft.calibration = 'calibrated';
+        if (draft.calibration !== 'provisional') draft.calibration = 'calibrated';
       } else validateTemplate(draft);
       save(draft); draw(); report('Template tersimpan dan siap diuji di Lab.');
     }, 'primary'),
+    button('Unduh overlay PNG', async () => {
+      if (!canonical || mode === 'corners') throw new Error('Siapkan overlay PG terlebih dahulu.');
+      const blob = await new Promise(resolve => display.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('Overlay tidak dapat disimpan.');
+      download('overlay-kalibrasi-lab.png', blob, 'image/png');
+    }),
     button('Export JSON', () => download('template-lab.json', JSON.stringify(draft, null, 2))),
     button('Uji template', () => {
       if (!canonical) throw new Error('Siapkan area PG terlebih dahulu.');
-      if (!['synthetic', 'calibrated'].includes(draft.calibration)) throw new Error('Validasi master terlebih dahulu.');
+      if (!['synthetic', 'calibrated', 'provisional'].includes(draft.calibration)) throw new Error('Validasi master terlebih dahulu.');
       return scan(canonical, draft);
     }),
     button('Reset kalibrasi', () => {
