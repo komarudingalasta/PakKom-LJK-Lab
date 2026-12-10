@@ -1,5 +1,5 @@
 const cachePrefix = 'pakkom-lab-shell-';
-const cacheName = cachePrefix + 'v1-alpha-2';
+const cacheName = cachePrefix + 'v1-alpha-3';
 const appFiles = [
   './',
   './index.html',
