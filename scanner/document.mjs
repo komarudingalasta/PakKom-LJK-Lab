@@ -58,24 +58,31 @@ export function documentCandidates(cv, src, {region = false, maxSide = 960} = {}
     cv.morphologyEx(edges, closed, cv.MORPH_CLOSE, kernel);
     cv.findContours(closed, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
     const candidates = [];
+    if (region) {
+      const adaptive = keep(new cv.Mat());
+      cv.adaptiveThreshold(blur, adaptive, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 31, 7);
+      cv.bitwise_or(edges, adaptive, edges);
+      cv.morphologyEx(edges, closed, cv.MORPH_CLOSE, kernel);
+      cv.findContours(closed, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+    }
     for (let i = 0; i < contours.size(); i++) {
       const contour = contours.get(i);
       let approx;
       try {
         const area = Math.abs(cv.contourArea(contour)) / (small.cols * small.rows);
-        if (area < (region ? .12 : .23) || area > .97) continue;
+        if (area < (region ? .06 : .23) || area > .97) continue;
         approx = new cv.Mat();
         cv.approxPolyDP(contour, approx, .018 * cv.arcLength(contour, true), true);
         if (approx.rows !== 4 || !cv.isContourConvex(approx)) continue;
         const points = orderQuad(Array.from({length: 4}, (_, j) =>
           [approx.data32S[2 * j], approx.data32S[2 * j + 1]]));
-        if (!validateQuad(points, small.cols, small.rows, {minArea: region ? .12 : .23})) continue;
+        if (!validateQuad(points, small.cols, small.rows, {minArea: region ? .06 : .23})) continue;
         if (points.some(([x, y]) => x < 4 || y < 4 || x >= small.cols - 4 || y >= small.rows - 4)) continue;
         const lengths = points.map(([x, y], j) =>
           Math.hypot(x - points[(j + 1) % 4][0], y - points[(j + 1) % 4][1]));
         const axisRatio = (lengths[0] + lengths[2]) / (lengths[1] + lengths[3]);
         const ratio = Math.max(axisRatio, 1 / axisRatio);
-        if (ratio > (region ? 7 : 2.3) || Math.min(lengths[0], lengths[2]) / Math.max(lengths[0], lengths[2]) < .28 ||
+        if ((region && ratio < 1.8) || ratio > (region ? 5.5 : 2.3) || Math.min(lengths[0], lengths[2]) / Math.max(lengths[0], lengths[2]) < .28 ||
             Math.min(lengths[1], lengths[3]) / Math.max(lengths[1], lengths[3]) < .28) continue;
         const {continuity, polarity} = evidence(gray, edges, points);
         if (continuity < .42 || (!region && polarity < 5)) continue;
@@ -94,7 +101,7 @@ export function documentCandidates(cv, src, {region = false, maxSide = 960} = {}
         unique.push(candidate);
       }
     }
-    return unique.slice(0, 8);
+    return unique.slice(0, region ? 16 : 8);
   } finally {
     for (const obj of owned.reverse()) obj.delete();
   }
