@@ -7,7 +7,7 @@ layak dipakai untuk penilaian ujian produksi.
 
 ## Mulai dari HP
 
-1. Buka aplikasi lewat HTTPS. Pilih **Compare Engine → Contoh sintetis** untuk mencoba kedua mesin tanpa mengunggah foto.
+1. Buka [PakKom LJK Lab](https://komarudingalasta.github.io/PakKom-LJK-Lab/) lewat HTTPS. Pilih **Compare Engine → Contoh sintetis** untuk mencoba kedua mesin tanpa mengunggah foto.
 2. Pilih **Live Scanner → Buka kamera** dan izinkan akses kamera. Gunakan **Ambil foto** atau pilih **Otomatis**. Tutup kamera untuk menghentikan stream.
 3. Pilih **Galeri** untuk membuka satu atau beberapa gambar. Di **PDF Scanner**, pilih berkas, lalu satu halaman atau semua halaman.
 4. Gunakan **Template Lab** untuk master anonim. Lihat [panduan kalibrasi](docs/TEMPLATE_LAB.md).

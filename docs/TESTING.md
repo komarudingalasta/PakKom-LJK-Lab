@@ -18,3 +18,11 @@ dan memakai seluruh label valid sebagai penyebut akurasi, termasuk saat
 mesin menolak gambar berlabel. Viewport dan stream simulasi memberi
 cakupan browser. Pengujian perangkat fisik Android dan iPhone serta
 dataset LJK nyata masih dibutuhkan pada Beta.
+
+## Smoke test publik
+
+GitHub Actions menyelesaikan job tes dan deployment untuk SHA aplikasi
+`35d41c6d0f241eafeecda472e99aa9887ecf6f31`. Chromium membuka URL resmi
+Pages pada viewport 390 × 844, memeriksa scope service worker, menjalankan
+kedua mesin terhadap fixture sama, mengambil foto dari kamera simulasi,
+dan memverifikasi pemindaian worker setelah reload offline.

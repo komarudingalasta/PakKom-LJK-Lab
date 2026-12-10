@@ -7,7 +7,9 @@
 | Dashboard, semua input dan compare | TESTED | Chromium menguji empat viewport, dua mesin pada input bersama, kamera manual dan Auto Capture simulasi, batch PNG dan PDF offline. |
 | Template Lab dan dataset | TESTED | Sintetis tersimpan, validasi 200 bulatan dan penolakan mapping/radius/koordinat invalid. Chromium menjalankan batch dataset. |
 | Isolasi | TESTED | Chromium dengan data sentinel Pro pada origin yang sama memeriksa scope dan upgrade cache Lab, reset Lab, dan keberadaan data/cache Pro. |
-| Deployment GitHub Pages | BLOCKED | Workflow Actions tersedia. API aktivasi Pages menolak kredensial integrasi dengan HTTP 403. Pemilik perlu memilih **Settings → Pages → Build and deployment → Source → GitHub Actions**. |
+| Deployment GitHub Pages | RELEASED | Pemilik mengaktifkan GitHub Actions sebagai Source. Job test dan deploy pada SHA aplikasi `35d41c6d0f241eafeecda472e99aa9887ecf6f31` lulus. Smoke test publik berhasil di viewport HP 390 × 844 dengan HTTPS, worker OpenCV, mode perbandingan, kamera simulasi, dan reload offline. |
+
+Bukti deployment tercatat pada [GitHub Actions #1](https://github.com/komarudingalasta/PakKom-LJK-Lab/actions/runs/48514529017) dan [GitHub Pages Lab](https://komarudingalasta.github.io/PakKom-LJK-Lab/).
 
 Perubahan aplikasi berada di `index.html`, `lab/`, dan `sw.js`.
 Adaptasi worker, scanner baseline, dan diagnostik berada di `scanner/`.
