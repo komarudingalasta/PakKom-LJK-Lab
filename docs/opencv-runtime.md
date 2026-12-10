@@ -38,3 +38,6 @@ diperiksa dengan skrip hash yang sama. Lisensi paket berada di
 Cakupan uji offline mencakup PDF dengan grafis vektor dan decoding PNG.
 Dokumen yang memerlukan font eksternal atau peta karakter khusus masih
 memerlukan verifikasi terpisah.
+
+Ikon dashboard memakai enam SVG dari lucide-static 0.468.0. Berkas SVG
+dan pemberitahuan lisensi ISC tersedia di `lab/icons/`.

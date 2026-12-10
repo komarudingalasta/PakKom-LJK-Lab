@@ -11,7 +11,7 @@ self.onmessage = async ({data}) => {
     const pixels = new ImageData(new Uint8ClampedArray(data.buffer), data.width, data.height);
     const image = cv.matFromImageData(pixels);
     try {
-      self.postMessage({result: scanSheet(cv, image)});
+      self.postMessage({result: {...scanSheet(cv, image, data.options), execution: "worker"}});
     } finally {
       image.delete();
     }

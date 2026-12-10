@@ -1,10 +1,38 @@
-const cacheName = 'pakkom-pro-v221b-opencv410-pdf41038';
+const cachePrefix = 'pakkom-lab-shell-';
+const cacheName = cachePrefix + 'v1-alpha-1';
 const appFiles = [
-  './', './index.html', './scanner/opencv-runtime.mjs', './scanner/document.mjs',
-  './scanner/geometry.mjs', './scanner/foundation.mjs', './vendor/opencv.js',
-  './scanner/engine.mjs', './scanner/camera.mjs', './scanner/enhancement.mjs',
-  './scanner/scan-worker.js', './scanner/template.mjs', './scanner/omr.mjs', './scanner/preview.mjs',
-  './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs',
+  './',
+  './index.html',
+  './lab/app.mjs',
+  './lab/calibration-view.mjs',
+  './lab/favicon.svg',
+  './lab/icons/activity.svg',
+  './lab/icons/camera.svg',
+  './lab/icons/columns-2.svg',
+  './lab/icons/file-text.svg',
+  './lab/icons/grid-3x3.svg',
+  './lab/icons/images.svg',
+  './lab/live.mjs',
+  './lab/media.mjs',
+  './lab/storage.mjs',
+  './lab/styles.css',
+  './lab/template-editor.mjs',
+  './lab/ui.mjs',
+  './scanner/camera.mjs',
+  './scanner/document.mjs',
+  './scanner/engine.mjs',
+  './scanner/enhancement.mjs',
+  './scanner/foundation.mjs',
+  './scanner/geometry.mjs',
+  './scanner/legacy.mjs',
+  './scanner/omr.mjs',
+  './scanner/opencv-runtime.mjs',
+  './scanner/preview.mjs',
+  './scanner/scan-worker.js',
+  './scanner/template.mjs',
+  './vendor/opencv.js',
+  './vendor/pdfjs/pdf.min.mjs',
+  './vendor/pdfjs/pdf.worker.min.mjs',
 ];
 const appURLs = new Set(appFiles.map(path => new URL(path, self.registration.scope).href));
 
@@ -16,7 +44,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith('pakkom-pro-') && key !== cacheName)
+    keys.filter(key => key.startsWith(cachePrefix) && key !== cacheName)
       .map(key => caches.delete(key)),
   )).then(() => self.clients.claim()));
 });

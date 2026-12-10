@@ -5,7 +5,7 @@ import {alignTemplate, orientationEvidence, tangerangTemplate} from './template.
 import {readMarks} from './omr.mjs';
 
 export function scanSheet(cv, source, {template = tangerangTemplate, activeQuestions = 50,
-  testMode = false} = {}) {
+  testMode = false, diagnostics = false, geometryOnly = false} = {}) {
   const started = performance.now();
   const timings = {};
   const time = (stage, work) => {
@@ -73,9 +73,14 @@ export function scanSheet(cv, source, {template = tangerangTemplate, activeQuest
     if (!unique.some(other => candidate.points.every(([x, y], i) =>
       Math.hypot(x - other.points[i][0], y - other.points[i][1]) < tolerance))) unique.push(candidate);
   }
-  if (!unique.length) return result(sawGrid ? 'orientation-ambiguous' : 'pattern-mismatch');
-  if (unique.length > 1 && unique[0].score - unique[1].score < .1) return result('orientation-ambiguous');
+  const detection = {candidateCount: unique.length, pageCount: pages.length, regionCount: regions.length};
+  if (!unique.length) return result(sawGrid ? 'orientation-ambiguous' : 'pattern-mismatch', detection);
+  if (unique.length > 1 && unique[0].score - unique[1].score < .1) return result('orientation-ambiguous', detection);
   const {image, groups, score, ...candidate} = unique[0];
-  const answers = time('omr', () => readMarks(image, groups, activeQuestions));
-  return result('ok', {...candidate, confidence: score, answers});
+  const answers = geometryOnly ? [] : time('omr', () => readMarks(image, groups, activeQuestions));
+  const invalid = answers.some(answer => answer.status === 'invalid_geometry');
+  return result(invalid ? 'invalid-geometry' : 'ok', {...candidate, ...detection, confidence: score, answers,
+    ...(diagnostics && {groups, image: {width: image.width, height: image.height,
+      original: image.original, enhanced: image.enhanced}})});
+
 }

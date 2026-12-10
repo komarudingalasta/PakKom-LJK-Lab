@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {execFileSync, spawn} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -7,19 +7,17 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 
-const scope = '/PakKom-LJK-Pro/';
-const baselineSHA = '533efafbc086158e30d7cf715bda6953b924fa4b';
-const baselineFiles = new Map(['index.html', 'sw.js'].map(file =>
-  [file, execFileSync('git', ['show', baselineSHA + ':' + file], {maxBuffer: 2 ** 23})]));
-let serveBaseline = true;
-const types = {html: 'text/html', js: 'text/javascript', mjs: 'text/javascript'};
+const scope = '/PakKom-LJK-Lab/';
+let firstWorker = true;
+const types = {html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml'};
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
   try {
+    if (path === '/PakKom-LJK-Pro/') { res.writeHead(200, {'Content-Type': 'text/html'}).end('<title>Pro sentinel</title>'); return; }
     if (!path.startsWith(scope) || path.includes('..')) throw new Error('Missing path');
     const name = path.slice(scope.length) || 'index.html';
-    const bytes = serveBaseline ? baselineFiles.get(name) : await readFile(new URL('../' + name, import.meta.url));
-    if (!bytes) throw new Error('Missing baseline asset');
+    let bytes = await readFile(new URL('../' + name, import.meta.url));
+    if (firstWorker && name === 'sw.js') bytes = bytes.toString().replace('v1-alpha-1', 'test-previous');
     res.writeHead(200, {'Content-Type': types[name.split('.').pop()] || 'application/octet-stream'});
     res.end(bytes);
   } catch {
@@ -91,97 +89,115 @@ try {
     }
     throw new Error('Navigation did not complete: ' + url);
   }
+  async function waitFor(expression) {
+    for (let i = 0; i < 160; i++) {
+      if (await evaluate(expression)) return;
+      await delay(100);
+    }
+    throw new Error('Timed out: ' + expression + ' (' + await evaluate(
+      'document.querySelector("#status")?.textContent + " / " + document.querySelector("#quality")?.textContent') + ')');
+  }
   await send('Runtime.enable');
   await send('Network.enable');
-  await navigate(origin);
-  assert.equal(await evaluate(`(async () => {
-    await navigator.serviceWorker.register('./sw.js');
-    await navigator.serviceWorker.ready;
-    for (let i = 0; i < 100 && !navigator.serviceWorker.controller; i++) {
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    return Boolean(navigator.serviceWorker.controller);
-  })()`), true);
-  assert.equal(await evaluate(`(async () => {
-    localStorage.setItem('pro-pakkom-last-class', '9A');
-    localStorage.setItem('pro-pakkom-students-v1', JSON.stringify([{name:'Siswa Uji',className:'9A',absen:'01'}]));
-    const db = await openPhotos();
+  await navigate(new URL('/PakKom-LJK-Pro/', origin).href);
+  await evaluate(`(async () => {
+    localStorage.setItem('pro-pakkom-records-v2', 'sentinel');
+    sessionStorage.setItem('pro-session', 'sentinel');
+    const cache = await caches.open('pakkom-pro-v211-hd-capture');
+    await cache.put(location.href, new Response('sentinel'));
     await new Promise((resolve, reject) => {
-      const tx = db.transaction('photos', 'readwrite');
-      tx.objectStore('photos').put({original: new Blob(['fixture'])}, 'existing-photo');
-      tx.oncomplete = resolve;
-      tx.onerror = reject;
+      const request = indexedDB.open('pro-pakkom-photos', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('photos');
+      request.onerror = reject;
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').put('sentinel', 'proof');
+        tx.oncomplete = () => { db.close(); resolve(); };
+      };
     });
-    return document.title;
-  })()`), 'PakKom LJK Scanner Pro');
-  serveBaseline = false;
-  assert.equal(await evaluate(`(async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    await registration.update();
-    for (let i = 0; i < 150 && !registration.waiting; i++) {
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    return registration.waiting?.state;
-  })()`), 'installed');
+  })()`);
+  await navigate(origin);
+  assert.equal(await evaluate('document.title'), 'PakKom LJK Lab');
+  for (const [width, height] of [[390, 844], [412, 915], [768, 1024], [1440, 900]]) {
+    await send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: width < 600});
+    assert.equal(await evaluate('document.querySelectorAll("#menu button").length'), 6);
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
+  }
+  await waitFor('Boolean(navigator.serviceWorker.controller)');
+  assert.equal(await evaluate('navigator.serviceWorker.getRegistration().then(r => r.scope)'), origin);
+  firstWorker = false;
+  await evaluate('navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => true)');
+  await waitFor('navigator.serviceWorker.getRegistration().then(r => r.waiting?.state === "installed")');
   await navigate('about:blank');
   await delay(500);
   await navigate(origin);
-  assert.equal(await evaluate(`(async () => {
-    for (let i = 0; i < 150; i++) {
-      const names = await caches.keys();
-      if (navigator.serviceWorker.controller && !names.includes('pakkom-pro-v211-hd-capture')) return true;
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    return false;
-  })()`), true);
-  assert.deepEqual(await evaluate(`(async () => {
-    const camera = await import('./scanner/camera.mjs');
-    const stream = await camera.openCamera();
-    const track = stream.getVideoTracks()[0];
-    const video = document.createElement('video');
-    video.muted = true;
-    video.srcObject = stream;
-    try {
-      await video.play();
-      await camera.configureCamera(track);
-      const image = await camera.capturePhoto(stream, video, null, blob => createImageBitmap(blob));
-      try {
-        return [image.width > 0, image.height > 0];
-      } finally {
-        image.close?.();
-      }
-    } finally {
-      camera.stopCamera(stream);
-      if (track.readyState !== 'ended') throw new Error('Camera track still active');
-    }
-  })()`), [true, true]);
+  await waitFor(`(async () => {
+    const names = await caches.keys();
+    return navigator.serviceWorker.controller && names.includes('pakkom-lab-shell-v1-alpha-1') &&
+      !names.includes('pakkom-lab-shell-test-previous');
+  })()`);
   await send('Network.emulateNetworkConditions',
     {offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0});
-  await navigate(origin + '?scanner=reconstruction');
-  assert.deepEqual(await evaluate(`(async () => {
-    const module = await import('./scanner/opencv-runtime.mjs');
-    const cv = await module.loadOpenCV();
-    const mat = cv.Mat.ones(10, 10, cv.CV_8UC1);
-    const sum = cv.countNonZero(mat);
-    mat.delete();
-    const preview = await import('./scanner/preview.mjs');
-    const canvas = document.createElement('canvas');
-    const verdict = await preview.previewScan(canvas);
-    const actualWorker = await new Promise((resolve, reject) => {
-      const worker = new Worker('./scanner/scan-worker.js');
-      worker.onerror = event => { worker.terminate(); reject(new Error(event.message)); };
-      worker.onmessage = ({data}) => {
-        worker.terminate();
-        if (data.error) reject(new Error(data.error));
-        else resolve(data.result.status);
-      };
-      const buffer = new Uint8ClampedArray(16).buffer;
-      worker.postMessage({width: 2, height: 2, buffer}, [buffer]);
-    });
-    const photo = await getPhoto('existing-photo');
-    return [sum, verdict.status, verdict.canSave, actualWorker, (await photo.original.text()),
-      localStorage.getItem('pro-pakkom-last-class')];
-  })()`), [100, 'template-uncalibrated', false, 'template-uncalibrated', 'fixture', '9A']);
+  await navigate(origin);
+  const click = label => evaluate(`Array.from(document.querySelectorAll('button'))
+    .find(b => b.offsetWidth && b.textContent.trim() === ${JSON.stringify(label)}).click()`);
+  const menu = id => evaluate('document.querySelectorAll("#menu button")[' + id + '].click()');
+  await menu(4);
+  await click('Contoh sintetis');
+  await waitFor('document.querySelector(".comparison") !== null');
+  assert.equal(await evaluate('document.querySelector(".reconstruction").textContent.includes("PG ditemukan")'), true);
+  assert.equal(await evaluate('document.querySelector(".legacy").textContent.includes("Mesin gagal")'), false);
+  assert.equal(await evaluate(`JSON.parse(localStorage.getItem('pakkom-lab:diagnostics')).at(-1).reconstruction.execution`), 'worker');
+  await click('Simpan sampel lokal');
+  await waitFor('document.querySelector("#status").textContent.includes("tersimpan")');
+  await click('← Beranda');
+  await menu(3);
+  await click('Validasi & simpan');
+  await waitFor('localStorage.getItem("pakkom-lab:template") !== null');
+  await click('← Beranda');
+  await menu(1);
+  await evaluate(`(async () => {
+    const {renderFixture} = await import('./lab/media.mjs');
+    const {syntheticTemplate} = await import('./scanner/template.mjs');
+    const png = await new Promise(resolve => renderFixture(syntheticTemplate).toBlob(resolve));
+    const files = new DataTransfer();
+    files.items.add(new File([png], 'fixture-1.png', {type: 'image/png'}));
+    files.items.add(new File([png], 'fixture-2.png', {type: 'image/png'}));
+    const input = document.querySelector('#controls input[type=file]');
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await waitFor('document.querySelector("#status").textContent.startsWith("2 sampel")');
+  assert.equal(await evaluate('document.querySelector("#status").textContent.includes("0 gagal")'), true);
+  await click('← Beranda');
+  await menu(0);
+  await click('Buka kamera');
+  await waitFor('!document.querySelector("#capture").disabled');
+  await evaluate('window.labTestTrack = document.querySelector("#video").srcObject.getVideoTracks()[0]');
+  await click('Ambil foto');
+  await waitFor('document.querySelector("#camera").hidden && document.querySelector(".reconstruction") !== null');
+  assert.equal(await evaluate('labTestTrack.readyState'), 'ended');
+  await evaluate(`(async () => {
+    const {renderFixture} = await import('./lab/media.mjs');
+    const {syntheticTemplate} = await import('./scanner/template.mjs');
+    const canvas = renderFixture(syntheticTemplate);
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = canvas.captureStream(15);
+      window.autoTestTrack = stream.getVideoTracks()[0];
+      const ctx = canvas.getContext('2d');
+      const area = ctx.getImageData(0, 0, 1, 1);
+      const timer = setInterval(() => {
+        if (window.autoTestTrack.readyState === 'ended') clearInterval(timer);
+        else ctx.putImageData(area, 0, 0);
+      }, 80);
+      return stream;
+    };
+    document.querySelector('#auto').checked = true;
+  })()`);
+  await click('Buka kamera');
+  await waitFor('window.autoTestTrack?.readyState === "ended" && document.querySelector("#camera").hidden');
+  await waitFor('JSON.parse(localStorage.getItem("pakkom-lab:diagnostics")).at(-1).reconstruction.status === "ok"');
   const operators = '0 g 10 10 80 80 re f';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -199,22 +215,45 @@ try {
   pdf += 'xref\n0 5\n0000000000 65535 f \n' +
     offsets.map(offset => String(offset).padStart(10, '0') + ' 00000 n \n').join('') +
     'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+
+  await click('← Beranda');
+  await menu(2);
+  await evaluate(`(() => {
+    const files = new DataTransfer();
+    files.items.add(new File([${JSON.stringify(pdf)}], 'fixture.pdf', {type: 'application/pdf'}));
+    const input = document.querySelector('#controls input[type=file]');
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await waitFor('document.querySelector("#status").textContent.includes("1 halaman")');
+  await click('Uji halaman');
+  await waitFor('document.querySelector("#status").textContent.startsWith("1 sampel")');
+  assert.equal(await evaluate('document.querySelector(".reconstruction") !== null'), true);
+  await click('← Beranda');
+  await menu(5);
+  await waitFor('document.querySelector("#controls").textContent.includes("1 sampel")');
+  await click('Uji seluruh dataset');
+  await waitFor('document.querySelector("#output").textContent.includes("labeledOrientation")');
+  await evaluate('window.confirm = () => true');
+  await click('Reset data Lab');
+  await waitFor('document.querySelector("#controls").textContent.includes("0 sampel")');
   assert.deepEqual(await evaluate(`(async () => {
-    const file = new File([${JSON.stringify(pdf)}], 'fixture.pdf', {type: 'application/pdf'});
-    const canvas = await itemImage({file, pdf: true, page: 1});
-    const context = canvas.getContext('2d');
-    const white = context.getImageData(0, 0, 1, 1).data[0];
-    const black = context.getImageData(1200, 1200, 1, 1).data[0];
-    const png = await new Promise(resolve => canvas.toBlob(resolve));
-    const decoded = await itemImage({file: png, pdf: false});
-    try {
-      return [canvas.width, canvas.height, white, black, decoded.width];
-    } finally {
-      decoded.close?.();
-    }
-  })()`), [2400, 2400, 255, 0, 2400]);
+    const cache = await caches.open('pakkom-pro-v211-hd-capture');
+    const photo = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('pro-pakkom-photos', 1);
+      request.onerror = reject;
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('photos');
+        const value = tx.objectStore('photos').get('proof');
+        tx.oncomplete = () => { db.close(); resolve(value.result); };
+      };
+    });
+    return [localStorage.getItem('pro-pakkom-records-v2'), sessionStorage.getItem('pro-session'),
+      await (await cache.match('/PakKom-LJK-Pro/')).text(), photo, localStorage.getItem('pakkom-lab:template')];
+  })()`), ['sentinel', 'sentinel', 'sentinel', 'sentinel', null]);
   assert.deepEqual(exceptions, []);
-  console.log('Chromium: repository subpath, V2.1.1 service worker upgrade, cold OpenCV initialization offline, worker, simulated camera, PDF, gallery decoding and storage fixture passed');
+  console.log('Chromium: four viewports, offline worker/legacy, template persistence, gallery batch, simulated manual/auto capture, cache update, PDF, dataset comparison and same-origin isolation passed');
 } finally {
   ws?.close();
   browser.kill();
