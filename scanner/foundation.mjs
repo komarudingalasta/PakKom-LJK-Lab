@@ -1,0 +1,5 @@
+export const TEMPLATE=Object.freeze({id:'tangerang-asas',physicalQuestions:50,groups:5,rows:10,choices:['A','B','C','D'],calibrated:false});
+export function orientations(){return [0,90,180,270]}
+export function selectCandidate(candidates,min=.85,margin=.08){const sorted=candidates.filter(c=>c.valid===true&&Number.isFinite(c.confidence)&&c.confidence>=0&&c.confidence<=1).sort((a,b)=>b.confidence-a.confidence);if(!sorted.length||sorted[0].confidence<min)return null;if(sorted[1]&&sorted[0].confidence-sorted[1].confidence<margin)return null;return sorted[0]}
+export function scoreAnswers(answers,key,count){if(!Number.isInteger(count)||count<1||count>50)throw new RangeError('active count');return answers.slice(0,count).reduce((n,a,i)=>n+(a!=null&&a===key[i]?1:0),0)}
+export function quality(gray,w,h){if(w<3||h<3||gray.length!==w*h)throw new RangeError('image dimensions');let sum=0,sharp=0,n=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let i=y*w+x;sum+=gray[i];sharp+=(4*gray[i]-gray[i-1]-gray[i+1]-gray[i-w]-gray[i+w])**2;n++}return {brightness:sum/n,sharpness:sharp/n}}
