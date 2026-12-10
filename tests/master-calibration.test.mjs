@@ -12,16 +12,16 @@ globalThis.cv = createRequire(import.meta.url)('../vendor/opencv.js');
 const cv = await loadOpenCV();
 const ink = new cv.Scalar(35);
 
-function printedPG() {
+function printedPG(wider = false) {
   const pg = new cv.Mat(275, 800, cv.CV_8UC1, new cv.Scalar(239));
   cv.rectangle(pg, new cv.Point(0, 0), new cv.Point(799, 274), ink, 2);
   for (let g = 0; g < 5; g++) for (let r = 0; r < 10; r++) {
     const y = 15 + r * 25 + (r >= 5 ? 8 : 0) + (g % 2);
-    const first = 62 + 159 * g;
+    const first = wider ? 65 + 161 * g : 62 + 159 * g;
     cv.putText(pg, String(g * 10 + r + 1) + '.', new cv.Point(first - 28, y + 4),
       cv.FONT_HERSHEY_SIMPLEX, .34, ink, 1);
     for (let c = 0; c < 4; c++) {
-      const x = first + c * 20;
+      const x = first + c * (wider ? 22 : 20);
       cv.circle(pg, new cv.Point(x, y), 7, ink, 2);
       cv.putText(pg, 'ABCD'[c], new cv.Point(x - 3, y + 3), cv.FONT_HERSHEY_SIMPLEX, .27, ink, 1);
     }
@@ -112,5 +112,18 @@ test('synthetic perspective and smooth shadow preserve blank classification', ()
     assert.ok(result.answers.every(a => a.status === 'blank'));
   } finally {
     transform.delete(); dst.delete(); src.delete(); target.delete(); input.delete();
+  }
+});
+
+test('the wider synthetic print variant still maps D of group five to its measured ring', () => {
+  const input = printedPG(true);
+  try {
+    const result = detectMasterPG(cv, input);
+    assert.ok(result);
+    const last = result.template.groups[4].rows[9].bubbles[3];
+    assert.equal(last.choice, 'D');
+    assert.ok(Math.abs(last.x - 775) <= 1);
+  } finally {
+    input.delete();
   }
 });

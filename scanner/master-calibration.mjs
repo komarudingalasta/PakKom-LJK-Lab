@@ -51,7 +51,7 @@ export function numberOrientation(image, groups) {
   return {left, right, confidence: left > 60 ? left / Math.max(1, left + right) : 0};
 }
 
-export function calibrateCanonicalPG(image) {
+function measureLayout(image, {first, groupPitch, choicePitch}) {
   const groups = [];
   for (let gi = 0; gi < 5; gi++) {
     const rows = [];
@@ -59,7 +59,7 @@ export function calibrateCanonicalPG(image) {
       const bubbles = [];
       for (let bi = 0; bi < 4; bi++) {
         // Search windows based on the printed layout, never stored as coordinates.
-        const seedX = Math.round(image.width * (.077 + .199 * gi + .025 * bi));
+        const seedX = Math.round(image.width * (first + groupPitch * gi + choicePitch * bi));
         const seedY = Math.round(image.height * (.058 + .092 * ri + (ri >= 5 ? .027 : 0)));
         const match = locate(image, seedX, seedY);
         if (!match) return null;
@@ -81,6 +81,19 @@ export function calibrateCanonicalPG(image) {
   const orientation = numberOrientation(image, groups);
   if (orientation.confidence < .64) return null;
   return {groups, orientation};
+}
+
+export function calibrateCanonicalPG(image) {
+  // Only search priors vary with print/crop margins. Every stored coordinate
+  // must still pass the same ring and group checks on the incoming pixels.
+  for (const profile of [
+    {first: .077, groupPitch: .199, choicePitch: .025},
+    {first: .081, groupPitch: .201, choicePitch: .027},
+  ]) {
+    const measured = measureLayout(image, profile);
+    if (measured) return measured;
+  }
+  return null;
 }
 
 export function detectMasterPG(cv, source) {
